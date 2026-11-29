@@ -1,6 +1,6 @@
 ---
 name: fix-flaky-test
-description: "Root-causes and fixes a flaky test end to end: finds the mechanism, proves it with a deterministic reproduction (red), pauses for approval, fixes the cause wherever it lives, proves the fix with the same reproduction (green), commits a regression guard when product code changed, and takes the PR through CI to merge. Use when saying \"fix flaky test\", \"this test is flaky\", \"flaky\", \"flake\", \"intermittent failure\", \"passed on rerun\", \"fails under load\", \"/fix-flaky-test <issue key>\", or when handed an issue labelled as a flaky test or a CI run that failed and then passed on a re-run."
+description: "Root-causes and fixes a flaky test end to end: finds the mechanism, proves it with a deterministic reproduction (red), fixes the cause wherever it lives, proves the fix with the same reproduction (green), commits a regression guard when product code changed, and takes the PR through CI to merge. Use when saying \"fix flaky test\", \"this test is flaky\", \"flaky\", \"flake\", \"intermittent failure\", \"passed on rerun\", \"fails under load\", \"/fix-flaky-test <issue key>\", or when handed an issue labelled as a flaky test or a CI run that failed and then passed on a re-run."
 argument-hint: "<issue key or URL, CI run URL, or failing test name>"
 model: opus
 effort: high
@@ -17,12 +17,13 @@ never a green run. It is a named mechanism, a reproduction that fails every time
 demand, a fix that removes the mechanism, and proof that the same reproduction now
 passes every time.
 
-The work has two halves with one stop between them:
+The work has two halves, and the proof in each is the gate to the next, not anyone's
+approval:
 
 - **RED.** Find the root cause and build a reproduction that fails N/N with the error
-  CI saw. Then stop and present it.
-- **GREEN.** After the user approves: fix, prove, guard, open the PR, and carry it
-  through CI to merge.
+  CI saw. Without it there is no fix.
+- **GREEN.** Fix, prove the same reproduction passes N/N, guard, open the PR, and carry
+  it through CI to merge.
 
 `techniques.md` next to this file has the amplifiers, probes and traps that worked on
 earlier flakes, by stack. Read it during step 2.
@@ -59,13 +60,15 @@ found, what you are doing next. Put the status in the same message as your next 
 call, so the work keeps moving. A background job you started (a repro loop, a CI
 watch, a subagent) isn't finished until its output is back, so wait for it.
 
-Stop and wait for the user only at these points:
+A proven RED and a proven GREEN are the evidence a reviewer would ask for, so the run
+goes from issue to merged PR without waiting for approval. Where the environment
+sets how much the session may do on its own, that setting wins over this section.
+Otherwise stop and wait for the user only:
 
-- the RED checkpoint (step 6), always;
 - when a deterministic reproduction can't be built (step 4), after reporting what you
   tried;
-- when a merge would happen on a repo without a merge gate (step 10);
-- when CI is green and the PR waits only on a human review (step 11);
+- when the fix can't be proven GREEN (step 9) and the mechanism needs rethinking;
+- when CI is green and the PR waits only on a required human review (step 11);
 - when the CI fix limit is reached (step 11);
 - when something is blocked by a permission or protection you shouldn't route around.
 
@@ -85,8 +88,7 @@ destructive or hard-to-reverse actions.
   project's conventions.
 - **A CI run URL or a test name:** check whether an issue already covers it (the
   project's flake label plus the test name as the query). If one does, treat it as
-  above. If none does, work without one, and offer to create one at the checkpoint
-  (step 6), with the flake label, which is how a project finds its flake history.
+  above. If none does, create one once RED is proven (step 6), with the flake label, which is how a project finds its flake history.
 
 Wherever a later step mentions the issue, it applies only when there is one.
 
@@ -262,16 +264,16 @@ Sort what you find:
 - **Same mechanism, proven red under the same amplifier:** these get fixed in this PR,
   and they appear in the RED table.
 - **Same pattern but not proven, or a different mechanism:** an issue each, with the
-  flake label, the evidence you have and the amplifier to try. List them at the
-  checkpoint; create them after approval.
+  flake label, the evidence you have and the amplifier to try. File them in step 10.
 
 Investigation also turns up follow-ups that aren't flakes, such as a dependency bump
 that would make the failure easier to diagnose. They don't get the flake label, which
 is for flakes only.
 
-## 6. Checkpoint: stop and present RED
+## 6. Record RED
 
-Stop here and present the following, then wait for the user's approval:
+Write the following to `$W/red.md`, post its gist as the step's status line, and carry
+on to the fix. It becomes the PR description's first half (step 10).
 
 1. **Root cause.** The mechanism in plain words, and the evidence it is real (the probe
    output, not the reasoning).
@@ -295,12 +297,10 @@ Stop here and present the following, then wait for the user's approval:
 6. **Siblings and follow-ups.** The siblings to fix in this PR and the issues you'll
    file. For each follow-up that isn't a flake, say whether you propose to do it in
    this PR, as its own PR right after this one merges, or only as an issue.
-7. **Tracking.** If there's no issue for this flake, offer to create one. The answer
-   doesn't block the work.
+7. **Tracking.** If there's no issue for this flake, create one now (step 1).
 
-If the user corrects the root cause or the plan, go back to the step it affects.
-Everything from here to the merged PR runs without further stops, except those listed
-under *How the run flows*.
+If the user corrects the root cause or the plan at any point, go back to the step it
+affects.
 
 ## 7. Fix the cause
 
@@ -360,10 +360,10 @@ The guard has to prove two things:
   applying fails the test instead of passing it on nothing. Put that assertion after
   the behavioural one, so a real regression reports the real symptom first.
 
-If a guard truly isn't feasible, say why in the PR, and offer an issue for the gap.
+If a guard truly isn't feasible, say why in the PR, and file an issue for the gap.
 
-Separately from the guard, if the user agreed at the checkpoint to commit a general
-amplifier, commit it where the next person will find it, and document it in the same
+Separately from the guard, if the amplifier is a general harness for a class of flake
+(step 6), commit it where the next person will find it, and document it in the same
 PR wherever the project keeps its testing notes (its `CLAUDE.md` or flake notes). One
 committed amplifier later caught a second flake.
 
@@ -422,8 +422,11 @@ typechecker picks up skews its result), extra worktrees removed.
    (`gh api repos/<owner>/<repo>/branches/main/protection`) must name required checks:
    - **Gate present:** `gh pr create` (with the project's assignee convention), then
      `gh pr merge --auto --squash --delete-branch` (or the project's merge method).
-   - **No gate:** `gh pr create` without auto-merge. Watch CI, and when it's green ask
-     the user whether to merge.
+   - **Review required, no required check:** `gh pr create` without auto-merge (an
+     approval would merge a red PR), request the project's reviewers, and watch CI.
+   - **No gate:** `gh pr create` without auto-merge, watch CI, and when it's green
+     merge it yourself (`gh pr merge --squash --delete-branch`, or the project's
+     method). Green CI on top of the GREEN proof is the gate the repo lacks.
    - On another host, follow the project's documented rule; never arm an auto-complete
      that has no blocking policy behind it.
 5. If there is an issue, link the PR to it the way the project does. If the PR covers
@@ -459,7 +462,7 @@ On a failing check, read the log and classify it:
   an open issue.
 - **A different flaky test, unrelated to this change:** record the run link, attempt
   and error signature. If a flake issue already covers it, add the occurrence as a
-  comment; otherwise list it in the final report and offer an issue there. Then re-run
+  comment; otherwise file one with the flake label. Then re-run
   only the failed jobs once (`gh run rerun <id> --failed`) and tell the user you did.
   A push triggers its own run, so never queue an extra one for the same commit.
 
@@ -481,8 +484,7 @@ End with a short summary:
 1. **Root cause**, in two or three sentences.
 2. **Evidence**: the before/after table.
 3. **What merged**: PR link, fix location, regression guard.
-4. **Issues**: sibling issues filed, and unrelated flakes seen in CI, with an offer to
-   create an issue for each one that has none.
+4. **Issues**: sibling issues filed, and unrelated flakes seen in CI with their issues.
 5. **Not proven**: what you couldn't reproduce or verify, if anything.
 
 If this flake taught something new, offer to record it, in one of two places:
