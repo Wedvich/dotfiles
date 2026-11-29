@@ -65,6 +65,26 @@ pre-compile diagnostics.
 - Unit tests colocated (`foo.test.ts` next to `foo.ts`); integration tests in a
   separate directory mirroring the source tree.
 
+## Shell
+
+Bash tool runs zsh. Write zsh-safe commands the first time; don't try bash syntax and
+fix it after the error.
+
+- Quote globs meant for the command: `grep -r --include='*.ts'`, `find . -name '*.md'`.
+  Unquoted, zsh fails with "no matches found".
+- Quote or brace a variable followed by `:`: `"origin/main:$file"`, `"${ref}:src/x"`,
+  never `$ref:src/x`. zsh reads `:s`, `:h`, `:t`, `:r`, `:e`, `:a` after `$var` as
+  modifiers and mangles the path.
+- Don't name variables `status` (read-only) or `path` (tied to `$PATH`; assigning it
+  breaks command lookup). Pipe exit codes are `$pipestatus[1]`; `${PIPESTATUS[0]}` is
+  empty.
+- Need bash semantics or more than a few lines: write a `#!/usr/bin/env bash` script to
+  the scratchpad and run it.
+- Worktree-isolated session (refusals say "isolated in the worktree"): run each git
+  command as its own plain Bash call from the worktree, with no `&&`, `;`, pipe, `$(…)`,
+  `{ …; } > file`, loop or `cd` around it. The guard also refuses loops and heredocs
+  without git: write files with Write, put loops in a script.
+
 ## Waiting
 
 - Waits longer than a few minutes (a clock time, CI, a deploy, a PR): start the wait in the
