@@ -1,8 +1,7 @@
 ---
-# Body is identical across ship-review-{low,medium,high}; edit all three together.
-name: ship-review-medium
-description: Read-only reviewer at medium effort. Dispatch only when a skill names it explicitly (e.g. /ship); never pick it on your own.
-effort: medium
+# No effort pinned: the dispatching skill passes it per call (the Agent tool's `effort`).
+name: ship-review
+description: Read-only reviewer. Dispatch only when a skill names it explicitly (e.g. /ship); never pick it on your own.
 permissionMode: plan
 # Plan mode is ignored under a bypass session, so Edit is removed as well. Write stays for review-code.md.
 disallowedTools: Edit

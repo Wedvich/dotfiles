@@ -14,7 +14,7 @@ the first word that isn't one starts the task.
 
 - `low`, `medium` or `high` is the user's forced `L`. It replaces your pick in step 1
   and holds for the whole run; see *Forced level* under step 1 for what changes.
-  `xhigh` or `max` means `high` (there are no higher agents); say so in the first
+  `xhigh` or `max` means `high` (the skill caps effort at high); say so in the first
   status line.
 - `direct` forces the direct path (step 1, item 7), even where you would pick the split
   path, and its builder doesn't stop for plan-review triggers. See *Direct path* after
@@ -124,19 +124,19 @@ At every level:
 
 ## Subagents and effort
 
-Effort and permission mode are set per agent definition, not per call, so dispatch
-through the role agents and pick the model with the Agent tool's `model` parameter.
-There are deliberately no xhigh or max agents: the cost isn't justified for the tasks
-this skill takes on.
+Permission mode is set per agent definition; model and effort are set per call. Dispatch
+through the role agents with the Agent tool's `model` parameter and its `effort`
+parameter set to `L` (this skill asks for it explicitly, so always pass it; an agent
+dispatched without it runs at this session's effort). Effort never goes above `high`:
+the cost isn't justified for the tasks this skill takes on.
 
-- `ship-plan-{low,medium,high}`, the planner, writes `plan.md` itself and returns
-  three lines, so the plan reaches your context once, when you read it in step 4.
-- `ship-review-{low,medium,high}`, the plan and code reviewers, are read-only. The
-  plan reviewer returns its findings; the code reviewer writes them to `review-code.md`
-  and returns a one-line index per finding. Under a bypass session Claude Code ignores
-  their plan mode, so the read-only rule lives in the agent, with Edit removed.
-- `ship-build-{low,medium,high}` implement and fix, and plan and build on the direct
-  path.
+- `ship-plan`, the planner, writes `plan.md` itself and returns three lines, so the
+  plan reaches your context once, when you read it in step 4.
+- `ship-review`, the plan and code reviewers, are read-only. The plan reviewer returns
+  its findings; the code reviewer writes them to `review-code.md` and returns a
+  one-line index per finding. Under a bypass session Claude Code ignores their plan
+  mode, so the read-only rule lives in the agent, with Edit removed.
+- `ship-build` implements and fixes, and plans and builds on the direct path.
 
 `ship-plan` and `ship-build` run in **bypassPermissions**. Claude Code honours that
 only when this session is itself in bypass mode; otherwise those agents fall back to
@@ -146,17 +146,18 @@ this session's mode and stall on permission prompts (see step 1).
 CI fix run on `sonnet` (5.5): Sonnet 5 took 5–9× Opus's turns there, and
 cache reads cost the same on both, so move them back to `opus` if turns climb again.
 
-| Phase               | Agent            | Model                                            |
-| ------------------- | ---------------- | ------------------------------------------------ |
-| Plan                | `ship-plan-L`    | `opus`                                           |
-| Plan review         | `ship-review-L`  | `opus`                                           |
-| Implement           | `ship-build-L`   | `sonnet`                                         |
-| Plan + build        | `ship-build-L`   | `opus` (direct path only)                        |
-| Claude code review  | `ship-review-L`  | `opus`, or `fable` when UI-only and `L` ≥ medium |
-| CI fix              | `ship-build-L`   | `sonnet`                                         |
-| Dev check           | `ship-check`     | `haiku` when API-only, else `sonnet`             |
+| Phase               | Agent         | Model                                            |
+| ------------------- | ------------- | ------------------------------------------------ |
+| Plan                | `ship-plan`   | `opus`                                           |
+| Plan review         | `ship-review` | `opus`                                           |
+| Implement           | `ship-build`  | `sonnet`                                         |
+| Plan + build        | `ship-build`  | `opus` (direct path only)                        |
+| Claude code review  | `ship-review` | `opus`, or `fable` when UI-only and `L` ≥ medium |
+| CI fix              | `ship-build`  | `sonnet`                                         |
+| Dev check           | `ship-check`  | `haiku` when API-only, else `sonnet`             |
 
-`ship-check` runs in bypassPermissions at the session's effort, not `L`: a dev check
+`ship-check` runs in bypassPermissions at the session's effort, not `L`, so dispatch it
+without `effort`: a dev check
 follows a written script, so it needs care rather than depth. An API-only check (calls,
 queries, cleanup) runs on `haiku`; anything that judges a screenshot or a rendered page
 runs on `sonnet`.
@@ -218,8 +219,8 @@ Its final message is a report, not proof the work is done.
 - **Still failing, or it reports the plan unworkable:** a `sonnet` builder is
   redispatched once at the same level on `opus`. An `opus` agent is redispatched once,
   one level up. A `fable` reviewer stays on `fable`: it too goes one level up, and at
-  high it is redispatched once more at high with the failure in the brief. At
-  `ship-build-high` or `ship-plan-high` already, redispatch once more at high with the
+  high it is redispatched once more at high with the failure in the brief. A
+  `ship-build` or `ship-plan` already at high is redispatched once more at high with the
   failure in the brief. A planner fails when step 4's read finds the plan unworkable
   or too thin to fix by editing it. If the build also calls the plan unworkable at
   high, return to step 3 with its findings; if the planner fails again at high, stop
@@ -359,7 +360,7 @@ done
 
 On the direct path, one dispatch replaces steps 3 to 5. Do step 3's `save_issue` first.
 
-Dispatch `ship-build-L` on `opus` with a *plan and build* brief: the task, your step-1
+Dispatch `ship-build` on `opus` with a *plan and build* brief: the task, your step-1
 facts, every worktree with its branch, the absolute path for `plan.md` in the working
 directory, step 3's plan structure verbatim, and step 4's trigger list. Close the brief
 with one of:
@@ -394,7 +395,7 @@ If a Linear issue exists, first one `save_issue`: set In Progress if unstarted, 
 PR time, shows the issue as taken while the plan and build run. At `steer`, make it
 once the user approves the plan instead (*Autonomy*).
 
-Dispatch `ship-plan-L` on `opus` with the task, your step-1 facts, every worktree
+Dispatch `ship-plan` on `opus` with the task, your step-1 facts, every worktree
 with its branch, the absolute path for `plan.md` in the working directory, and the
 structure below pasted in verbatim. It writes `plan.md` and returns three lines; step 4
 is where you read the plan. The plan must be executable by an
@@ -617,10 +618,10 @@ further findings, and count them toward the threshold below.
 
 - **Three findings or fewer:** read `review-code.md`, check each finding against the
   code yourself, sort the ones that hold by the rules below, and make small fixes
-  yourself. For larger ones, dispatch a fresh fixer (`ship-build-L`, `sonnet`) with a
+  yourself. For larger ones, dispatch a fresh fixer (`ship-build`, `sonnet`) with a
   review-findings brief that names the findings to fix (they're already checked and
   sorted), the worktrees and branches, and the verification commands.
-- **More than three:** don't read the file. Dispatch a **fresh** fixer (`ship-build-L`,
+- **More than three:** don't read the file. Dispatch a **fresh** fixer (`ship-build`,
   `sonnet`) with a review-findings brief: the worktrees and branches, the paths to
   `review-code.md`, `plan.md` and `diff.patch`, the *Out of scope* notes, the rules below
   pasted in verbatim with step 1's *high* list written out where they cite it, the

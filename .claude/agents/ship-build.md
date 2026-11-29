@@ -1,8 +1,7 @@
 ---
-# Body is identical across ship-build-{low,medium,high}; edit all three together.
-name: ship-build-medium
-description: Implementer/fixer, or planner+builder on the direct path (bypassPermissions) at medium effort. Dispatch only when a skill names it explicitly (e.g. /ship); never pick it on your own.
-effort: medium
+# No effort pinned: the dispatching skill passes it per call (the Agent tool's `effort`).
+name: ship-build
+description: Implementer/fixer, or planner+builder on the direct path (bypassPermissions). Dispatch only when a skill names it explicitly (e.g. /ship); never pick it on your own.
 permissionMode: bypassPermissions
 ---
 

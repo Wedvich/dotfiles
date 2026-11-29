@@ -1,8 +1,7 @@
 ---
-# Body is identical across ship-plan-{low,medium,high}; edit all three together.
-name: ship-plan-medium
-description: Planner that writes plan.md (bypassPermissions, otherwise read-only) at medium effort. Dispatch only when a skill names it explicitly (e.g. /ship); never pick it on your own.
-effort: medium
+# No effort pinned: the dispatching skill passes it per call (the Agent tool's `effort`).
+name: ship-plan
+description: Planner that writes plan.md (bypassPermissions, otherwise read-only). Dispatch only when a skill names it explicitly (e.g. /ship); never pick it on your own.
 permissionMode: bypassPermissions
 # Write stays for plan.md; Edit goes, since nothing else may change.
 disallowedTools: Edit
