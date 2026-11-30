@@ -70,20 +70,29 @@ pre-compile diagnostics.
 Bash tool runs zsh. Write zsh-safe commands the first time; don't try bash syntax and
 fix it after the error.
 
-- Quote globs meant for the command: `grep -r --include='*.ts'`, `find . -name '*.md'`.
-  Unquoted, zsh fails with "no matches found".
-- Quote or brace a variable followed by `:`: `"origin/main:$file"`, `"${ref}:src/x"`,
-  never `$ref:src/x`. zsh reads `:s`, `:h`, `:t`, `:r`, `:e`, `:a` after `$var` as
-  modifiers and mangles the path.
-- Don't name variables `status` (read-only) or `path` (tied to `$PATH`; assigning it
-  breaks command lookup). Pipe exit codes are `$pipestatus[1]`; `${PIPESTATUS[0]}` is
-  empty.
+- Quote every path, and any argument with `*`, `?` or `[` the shell shouldn't expand:
+  `'app/[lang]/page.tsx'`, `--include='*.ts'`, `--jq '.oid[0:8]'`. Unquoted, zsh fails
+  with "no matches found". A glob you want expanded that may match nothing (`ls .env*`)
+  fails the same way: use `find . -maxdepth 1 -name '.env*'`. No `*(N)` qualifiers
+  either; they're off.
+- Brace a variable followed by `:`: `"${ref}:src/x"`, never `$ref:src/x`. zsh reads
+  `:s`, `:h`, `:t`, `:r`, `:e`, `:a` after `$var` as modifiers and mangles the path,
+  even inside double quotes.
+- Arrays are 1-based: `${arr[0]}` is empty, so `${PIPESTATUS[0]}` silently prints
+  nothing; use `$pipestatus[1]`. Don't name variables `status` (read-only) or `path`
+  (tied to `$PATH`; assigning it breaks command lookup).
 - Need bash semantics or more than a few lines: write a `#!/usr/bin/env bash` script to
   the scratchpad and run it.
-- Worktree-isolated session (refusals say "isolated in the worktree"): run each git
-  command as its own plain Bash call from the worktree, with no `&&`, `;`, pipe, `$(…)`,
-  `{ …; } > file`, loop or `cd` around it. The guard also refuses loops and heredocs
-  without git: write files with Write, put loops in a script.
+- Worktree-isolated session (refusals say "isolated in the worktree"): a guard refuses
+  commands it can't prove stay in the worktree. Plain commands, pipes and `&&` pass. It
+  refuses:
+  - Shell variables standing in for paths (`S=/tmp/x; cmd $S/f`): write the literal path.
+  - `$(…)`, loops and `{ …; } > file` in a command that runs git; heredocs.
+  - `source`/`.`: call `.venv/bin/python` directly instead of activating.
+  - `cd` or `git -C` into the main checkout.
+
+  Running a script file (`bash /path/x.sh`, `python3 /path/x.py`) always passes, so put
+  anything more complex in one; write files with Write.
 
 ## Waiting
 
