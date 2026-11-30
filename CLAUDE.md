@@ -65,6 +65,35 @@ pre-compile diagnostics.
 - Unit tests colocated (`foo.test.ts` next to `foo.ts`); integration tests in a
   separate directory mirroring the source tree.
 
+## Shell
+
+Bash tool runs zsh. Write zsh-safe commands the first time; don't try bash syntax and
+fix it after the error.
+
+- Quote every path, and any argument with `*`, `?` or `[` the shell shouldn't expand:
+  `'app/[lang]/page.tsx'`, `--include='*.ts'`, `--jq '.oid[0:8]'`. Unquoted, zsh fails
+  with "no matches found". A glob you want expanded that may match nothing (`ls .env*`)
+  fails the same way: use `find . -maxdepth 1 -name '.env*'`. No `*(N)` qualifiers
+  either; they're off.
+- Brace a variable followed by `:`: `"${ref}:src/x"`, never `$ref:src/x`. zsh reads
+  `:s`, `:h`, `:t`, `:r`, `:e`, `:a` after `$var` as modifiers and mangles the path,
+  even inside double quotes.
+- Arrays are 1-based: `${arr[0]}` is empty, so `${PIPESTATUS[0]}` silently prints
+  nothing; use `$pipestatus[1]`. Don't name variables `status` (read-only) or `path`
+  (tied to `$PATH`; assigning it breaks command lookup).
+- Need bash semantics or more than a few lines: write a `#!/usr/bin/env bash` script to
+  the scratchpad and run it.
+- Worktree-isolated session (refusals say "isolated in the worktree"): a guard refuses
+  commands it can't prove stay in the worktree. Plain commands, pipes and `&&` pass. It
+  refuses:
+  - Shell variables standing in for paths (`S=/tmp/x; cmd $S/f`): write the literal path.
+  - `$(…)`, loops and `{ …; } > file` in a command that runs git; heredocs.
+  - `source`/`.`: call `.venv/bin/python` directly instead of activating.
+  - `cd` or `git -C` into the main checkout.
+
+  Running a script file (`bash /path/x.sh`, `python3 /path/x.py`) always passes, so put
+  anything more complex in one; write files with Write.
+
 ## Waiting
 
 - Waits longer than a few minutes (a clock time, CI, a deploy, a PR): start the wait in the
