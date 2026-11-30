@@ -435,22 +435,17 @@ typechecker picks up skews its result), extra worktrees removed.
 
 ## 11. Carry it through CI to merge
 
-Watch from the background, not by polling from your own turns. Give every `gh` call a
-time limit (macOS has no `timeout`, so use perl), and stop once the PR is merged or
-closed:
+Watch from the background (`run_in_background`), not by polling from your own turns,
+with `gh-pr-wait` (from the dotfiles `setup.sh`), not an inline loop, which a
+worktree-isolated session refuses:
 
 ```bash
-t() { perl -e 'alarm shift; exec @ARGV' 60 "$@"; }
-gh pr checks <n> -R <owner>/<repo> --watch --interval 30 --fail-fast; echo "checks exit $?"
-for i in $(seq 20); do
-  j=$(t gh pr view <n> -R <owner>/<repo> --json state,mergeable --jq '.state+" "+.mergeable') || { sleep 30; continue; }
-  case "$j" in "OPEN CONFLICTING") echo "conflict"; break;; OPEN*) ;; *) echo "state $j"; break;; esac
-  sleep 30
-done
+gh-pr-wait <n> <owner>/<repo>
 ```
 
-`gh pr checks --watch` never reports a merge conflict, so the loop checks `mergeable`
-itself. On `conflict`, rebase onto `main`, re-verify and push.
+It waits for the checks, then for the merge, and exits 0 once the PR is merged or
+closed. Exit 3 is a conflict: rebase onto `main`, re-verify and push. Exit 2 means
+still open after 10 minutes: run it again. A non-zero `checks exit` is a failing check.
 
 On a failing check, read the log and classify it:
 

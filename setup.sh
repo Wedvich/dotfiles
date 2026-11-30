@@ -108,6 +108,8 @@ link_dotfiles() {
 
       # Claude sessions wait on Actions runs with it (CLAUDE.md, "Waiting").
       gh-run-wait.sh         "$HOME/.local/bin/gh-run-wait"
+      # /ship and /fix-flaky-test watch their PRs with it.
+      gh-pr-wait.sh          "$HOME/.local/bin/gh-pr-wait"
     )
 
     # Skills and agents need Claude Code too. Agents are linked one file at a

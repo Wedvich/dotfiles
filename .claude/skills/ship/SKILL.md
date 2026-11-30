@@ -328,13 +328,17 @@ asking: the prompts show up either way, and asking only adds a round-trip.
 Create a worktree in every target repo by hand. Don't use `EnterWorktree`: it pins
 this session to one repo and blocks git in the siblings.
 
+One Bash call per repo, with the branch and paths written out literally. A session
+isolated in a worktree refuses git inside loops or behind shell variables, and refuses
+`cd` into the shared checkout of its own repo; for that repo, run the call from the
+session's worktree instead.
+
 ```bash
-B=<user>/<issue-id>-<slug>        # or follow the repo's convention in recent `git branch -r`
-for r in <absolute repo path> ...; do
-  cd "$r" && git fetch -q origin main \
-    && git worktree add -b "$B" ".claude/worktrees/<slug>" origin/main
-done
+cd <absolute repo path> && git fetch -q origin main && git worktree add -b <user>/<issue-id>-<slug> .claude/worktrees/<slug> origin/main
 ```
+
+The branch name is `<user>/<issue-id>-<slug>`, or the repo's convention from recent
+`git branch -r`.
 
 - **Install dependencies in every worktree before planning**, in parallel across repos
   (`npm ci`, `dotnet restore`, or whatever the repo's CLAUDE.md names). A fresh
@@ -342,7 +346,7 @@ done
   this they read library code from another checkout that may be on a different
   version. The implementer and the checks need them anyway.
 - **When the task builds on an unmerged PR**, branch from that PR's head instead of
-  `origin/main` (`git worktree add -b "$B" <path> origin/<their-branch>`), and note the
+  `origin/main` (`git worktree add -b <branch> <path> origin/<their-branch>`), and note the
   base commit: you'll need it to rebase once their PR merges (steps 7 and 8).
 - Work only in those worktrees, never the shared checkouts: other sessions switch
   branches under you. Use absolute paths in every command.
@@ -592,7 +596,13 @@ the stat raises a question.
 
 `git fetch` in each worktree, then write every repo's diff into one
 `<workdir>/diff.patch`, with a `### <repo>` header per section. Don't read it into
-your own context: the reviewer will.
+your own context: the reviewer will. Build it from plain calls, two per repo, since a
+worktree-isolated session refuses `{ …; } > file` around git:
+
+```bash
+printf '### <repo>\n' >> <workdir>/diff.patch
+git -C <absolute worktree path> diff origin/main...HEAD >> <workdir>/diff.patch
+```
 
 Dispatch a code reviewer with the paths to `diff.patch` and `plan.md`, and the path for
 `review-code.md` (`review-code-2.md` on a re-review), to review for
@@ -799,19 +809,11 @@ Watch from the background, not from your own turns: short polling from your turn
 burns context for no gain. On GitHub, use one background command per PR that ends
 when the PR is merged or closed. `gh pr checks --watch` returns the moment the checks
 finish, and every `gh` call gets a time limit, so a stalled call can't hold the watch
-open (macOS has no `timeout`, so the limit uses perl):
+open. `gh-pr-wait` (from the dotfiles `setup.sh`) does both; use it, not an inline
+loop, which a worktree-isolated session refuses:
 
 ```bash
-t() { perl -e 'alarm shift; exec @ARGV' 60 "$@"; }   # kill a gh call after 60s
-sleep 20   # after a push, let the new run register so --watch doesn't report the old one
-gh pr checks <n> -R <owner>/<repo> --watch --interval 30 --fail-fast; rc=$?; echo "checks exit $rc"
-[ $rc -ne 0 ] && exit $rc   # a failure ends the watch now, not after the merge loop
-for i in $(seq 20); do
-  j=$(t gh pr view <n> -R <owner>/<repo> --json state,mergeable --jq '.state+" "+.mergeable') || { sleep 30; continue; }
-  case "$j" in "OPEN CONFLICTING") echo "conflict"; exit 3;; OPEN*) ;; *) echo "state $j"; exit 0;; esac
-  sleep 30
-done
-echo "still open after 10 min"; exit 2
+gh-pr-wait <n> <owner>/<repo>
 ```
 
 Run it with `run_in_background` (or Monitor), one per PR in parallel. A non-zero
@@ -877,7 +879,7 @@ Once every PR is merged:
 - Re-read the Linear issue. If the integration moved it to Done but the PRs covered
   only part of it, set it back to In Progress.
 - Remove the worktrees and local branches: in each repo,
-  `git worktree remove .claude/worktrees/<slug> && git branch -D "$B"`.
+  `git worktree remove .claude/worktrees/<slug> && git branch -D <branch>`.
 
 ## 9. Verify on dev
 
