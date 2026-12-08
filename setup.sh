@@ -212,6 +212,7 @@ apply_claude_settings() {
   if jq --argjson sc "$schema" --argjson sl "$status_line" --argjson nf "$notification" -e \
     '.["$schema"] == $sc and .env.USE_BUILTIN_RIPGREP == "0"
       and .env.CLAUDE_CODE_DISABLE_SHIP == "1"
+      and .env.CLAUDE_CODE_ENABLE_TODO_TOOLS == "1"
       and .tui == "fullscreen" and .skipDangerousModePermissionPrompt == true
       and .remoteControlAtStartup == true
       and .statusLine == $sl and .hooks.Notification == $nf
@@ -224,8 +225,11 @@ apply_claude_settings() {
   # Keep "$schema" as the first key by rebuilding the object with it up front.
   # CLAUDE_CODE_DISABLE_SHIP: Claude Code's built-in /ship can't be shadowed, so
   # while it's on, the /ship skill linked from this repo never loads.
+  # CLAUDE_CODE_ENABLE_TODO_TOOLS: current models get no TaskCreate/TaskList without
+  # it, and Séance's session digest shows a session's plan from them.
   jq --argjson sc "$schema" --argjson sl "$status_line" --argjson nf "$notification" \
     '.env.USE_BUILTIN_RIPGREP = "0" | .env.CLAUDE_CODE_DISABLE_SHIP = "1"
+      | .env.CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"
       | .tui = "fullscreen"
       | .skipDangerousModePermissionPrompt = true
       | .remoteControlAtStartup = true
