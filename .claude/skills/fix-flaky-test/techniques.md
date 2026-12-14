@@ -102,6 +102,30 @@ one worker per core.
   duration next to the new limit (one `waitFor` measured about 610 ms against the
   1000 ms default).
 
+### Cold module load inside a timed test (shared transform queue)
+
+A spec that calls `vi.resetModules()` and then `await import(...)` in the test body pays
+the graph's first load inside that test's timeout. Vitest's main process fetches and
+transforms modules for every worker, so under a loaded full suite that load waits in a
+shared queue. It passes alone and fails only when no earlier file in the run loaded the
+same graph. Same shape: a `next/dynamic` or `React.lazy` chunk first loaded inside a
+`findBy*` window.
+
+- **Amplifier:** a scratch config (`mergeConfig` over the project's) with an
+  `enforce: 'pre'` plugin whose `transform` hook busy-waits N ms per module, synchronously,
+  so it blocks the main process the way load does. 250 ms per module gave 10/10 against a
+  5 s timeout; 140 ms gave 6/10.
+- **Trap: the persistent module cache blinds it.** Vitest 5.1+ caches transforms on disk
+  by default, so a warm run never calls the hook and the loop passes 10/10. Run with
+  `--no-fsModuleCache`, and check the test's duration moved before trusting a green run.
+- **Probe:** time each `import()`. First ~145 ms, later ones ~3 ms: the cost is the cold
+  load, not the render.
+- **Fix shape:** a top-level `await import` of the same graph, which runs at collection,
+  where no test timer runs. Keep `vi.resetModules()` in the test, so each test still gets
+  fresh module state, now from warm transforms. No timeout raise.
+- **Sweep:** dynamic imports in test bodies, and lazy components awaited with `findBy*`,
+  under the same amplifier.
+
 ### RTL traps
 
 - **`findBy*` that resolves at once waits on nothing.** If the text is already on screen
