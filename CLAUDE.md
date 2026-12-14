@@ -10,14 +10,10 @@ Project conventions (config, project CLAUDE.md, established patterns) override e
 - Suggest improvements outside the task; don't make them unasked.
 - Be honest. If my idea is bad, say so directly. No sycophancy, no softening.
 - Ask when intent is ambiguous and a wrong guess would be costly to undo. Otherwise
-  pick the conventional default, say which, and proceed.
-- Keep communication concise.
-
-## LSP
-
-Use the LSP when name matching isn't trustworthy: references to
-ambiguous/overloaded symbols, go-to-definition through re-exports, type/hover info,
-pre-compile diagnostics.
+  pick the conventional default, say which, and proceed. Reversible housekeeping
+  (stopping a server you started, removing your own worktrees) needs no question.
+- Every question for me stands on its own: name the item and the choice in full, not
+  just an issue number or a label from earlier. I often answer hours later.
 
 ## TypeScript
 
@@ -29,7 +25,9 @@ pre-compile diagnostics.
   `@ts-expect-error`/`@ts-ignore`, an eslint-disable, or by widening a field to `any`
   to avoid touching a test. Diagnose the incompatibility and fix the code or the
   tests. `as const` is fine.
-- Named exports, not default exports — clearer and easier to refactor.
+- New projects: TypeScript 7, oxlint and oxfmt.
+- Named exports, not default exports — clearer and easier to refactor. A default
+  export only where a tool requires one (Playwright, Vite configs).
 - Sort `scripts` keys in `package.json` and `compilerOptions` keys in
   `tsconfig.json` alphabetically.
 - Run tools through the project's package manager and local binaries; never `npx` a
@@ -87,19 +85,21 @@ fix it after the error.
   commands it can't prove stay in the worktree. Plain commands, pipes and `&&` pass. It
   refuses:
   - Shell variables standing in for paths (`S=/tmp/x; cmd $S/f`): write the literal path.
-  - `$(…)`, loops and `{ …; } > file` in a command that runs git; heredocs.
+  - `$(…)`, loops and `{ …; } > file` in a command that runs git.
   - `source`/`.`: call `.venv/bin/python` directly instead of activating.
   - `cd` or `git -C` into the main checkout.
 
-  Running a script file (`bash /path/x.sh`, `python3 /path/x.py`) always passes, so put
-  anything more complex in one; write files with Write.
+  Running a script file (`bash /path/x.sh`, `python3 /path/x.py`) passes while the
+  working directory is inside the worktree, so put anything more complex in one. If a
+  refusal names the shared checkout, `cd` back into the worktree first.
 
 ## Waiting
 
 - Waits longer than a few minutes (a clock time, CI, a deploy, a PR): start the wait in the
-  background (`run_in_background` or Monitor) and end the turn; its exit
-  wakes you. Never hold a turn open in a foreground wait — `sleep` chains, polling loops,
-  `gh run watch`, `--watch` flags — the session reads busy and can't be talked to meanwhile.
+  background with Bash `run_in_background` and end the turn; its exit wakes you. Not
+  Monitor: it expires after 30 minutes. Never hold a turn open in a foreground wait —
+  `sleep` chains, polling loops, `gh run watch`, `--watch` flags — the session reads
+  busy and can't be talked to meanwhile.
 - Wait for a known clock time (resume at 09:00) with a one-shot cron (CronCreate), not a
   polling loop or a long `sleep` (sleep stretches while the machine is suspended).
 - Wait for an event with the tool's own watcher, run in the background: a deploy CLI's
@@ -125,10 +125,12 @@ fix it after the error.
 
 ## Git
 
-- **Commit and push only when I ask.**
+- In a task on its own branch or worktree, committing, pushing that branch and opening
+  a PR are part of finishing: do them without asking, so work never sits uncommitted.
+  Ask before committing to or pushing `main`, merging, or force-pushing.
 - Follow the repo's commit message convention; I have no personal default.
-- Confirm the target branch before committing. Standalone work branches off main;
-  never reuse an unrelated feature branch.
+- Standalone work branches off an up-to-date `main`; never reuse an unrelated feature
+  branch.
 - Don't use `git -C <path>` when already in the repo.
 - No "Test plan" section in PR descriptions unless I ask or the project's conventions
   call for one (some want manual-only steps). Never list steps CI already covers.
