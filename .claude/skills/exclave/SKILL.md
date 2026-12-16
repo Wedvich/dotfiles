@@ -23,6 +23,7 @@ Each piece: check first, skip if already in the target state, report skips. So r
 |---|---|---|
 | Dirs `~/.claude-<exclave>/{skills,agents}`, `~/<exclave>` | `mkdir -p` | Leave alone (step 4) |
 | `~/.claude-<exclave>/settings.json` | If missing: `cp ~/.claude/settings.json` there; never overwrite (`setup.sh` keeps its managed keys in sync) | Leave alone |
+| `~/.claude-<exclave>/CLAUDE.md` | If nothing is there (not even a broken link): `ln -s ~/.claude/CLAUDE.md` there (Claude Code skips `~/.claude/CLAUDE.md` while `CLAUDE_CONFIG_DIR` is set); never replace what is there, report it | Leave alone |
 | User skill and agent links (B) | Per (B) | Leave alone |
 | User-scope MCP servers (C) | Per (C) | Leave alone |
 | `~/.gitconfig_<exclave>` | If missing: create with commented `[user]` stub (name/email); never overwrite | Leave alone |
@@ -69,11 +70,12 @@ done
 
 For `differs`, ask once (names only) whether to replace; on yes, run `CLAUDE_CONFIG_DIR=~/.claude-<exclave> claude mcp remove --scope user <server>` for each and re-run the script. Never touch servers that exist only in the exclave. OAuth servers need their own `/mcp` sign-in per exclave.
 
-Make the (B) links with `ln` and the (C) entries with its script in Bash; those are the only shell writes allowed. Change files with Edit (Write only to create a missing file), never sed or `>>`. Edit nothing outside the table: the shell hook in `~/.zshenv_dotfile` reads `~/.exclaves` on every `cd`, so never touch `~/.zshenv`, `~/.zshenv_dotfile` or `~/.local/bin/exclave-browser`.
+Make the CLAUDE.md and (B) links with `ln` and the (C) entries with its script in Bash; those are the only shell writes allowed. Change files with Edit (Write only to create a missing file), never sed or `>>`. Edit nothing outside the table: the shell hook in `~/.zshenv_dotfile` reads `~/.exclaves` on every `cd`, so never touch `~/.zshenv`, `~/.zshenv_dotfile` or `~/.local/bin/exclave-browser`.
 
 ## 3. Verify
 
 Run these and show me the output:
+- Add only: `ls -l ~/.claude-<exclave>/CLAUDE.md`, which must be a link to `~/.claude/CLAUDE.md` (expanded) unless it was there before
 - Add only: `ls -l ~/.claude-<exclave>/{skills,agents}/`, and `find -L ~/.claude-<exclave>/{skills,agents} -maxdepth 1 -type l`, which lists broken links and must print nothing (one you were told not to replace in (B) step 3 is the exception: name it)
 - Add only: re-run the (C) script; every line must be `same` (a `differs` you were told not to replace is the exception: name it)
 - `cat ~/.exclaves`
