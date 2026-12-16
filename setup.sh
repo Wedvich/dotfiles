@@ -148,13 +148,15 @@ link_dotfiles() {
 # brings ones added to the repo later into existing exclaves too. Links go via
 # ~/.claude, as /exclave makes them, and anything already at the destination is
 # left alone: an exclave-only file or a link the user chose to keep.
+# CLAUDE.md is linked the same way: Claude Code skips ~/.claude/CLAUDE.md while
+# CLAUDE_CONFIG_DIR is set, which it always is inside an exclave.
 link_exclave_claude() {
   [ -r "$HOME/.exclaves" ] || return 0
   local name entry dst
   claude_entries
   for name in ${(f)"$(<"$HOME/.exclaves")"}; do
     [ -d "$HOME/.claude-$name" ] || continue
-    for entry in $reply; do
+    for entry in $reply .claude/CLAUDE.md; do
       dst="$HOME/.claude-$name/${entry#.claude/}"
       [ -e "$dst" ] || [ -L "$dst" ] && continue
       mkdir -p "${dst:h}"
