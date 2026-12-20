@@ -134,3 +134,12 @@ fix it after the error.
 - Don't use `git -C <path>` when already in the repo.
 - No "Test plan" section in PR descriptions unless I ask or the project's conventions
   call for one (some want manual-only steps). Never list steps CI already covers.
+
+## Parallel agents
+
+- Queueing related tasks for parallel agents: put their shared edits (registry entries,
+  types, doc stubs) in one first task, and run the rest in parallel after it merges.
+  Chain tasks one after another only where they rewrite the same section; running those
+  in parallel just turns the wait into a rebase.
+- Insert into a sorted list at its sorted place, never at the end: two branches that
+  append to the same spot always conflict.
